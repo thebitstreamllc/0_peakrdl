@@ -2,11 +2,13 @@
 """Cross-platform cocotb runner for the ``csr_top`` self-checking testbench.
 
 Runs outside Vivado with Verilator (>= 5.036) or Icarus Verilog. From the
-repository root, after ``uv sync`` in ``sw/``:
+repository root:
 
-    uv run --directory sw python ../hw/sim/runner.py
-    uv run --directory sw python ../hw/sim/runner.py --sim icarus
-    uv run --directory sw python ../hw/sim/runner.py --waves
+    uv --project sw sync
+    uv --project sw run python hw/sim/runner.py --sim verilator
+    uv --project sw run python hw/sim/runner.py --sim verilator --rebuild
+    uv --project sw run python hw/sim/runner.py --sim icarus
+    uv --project sw run python hw/sim/runner.py --waves
 """
 
 from __future__ import annotations
@@ -70,6 +72,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Dump waveforms (or set WAVES=1)",
     )
     parser.add_argument(
+        "--rebuild",
+        action="store_true",
+        help="Force a rebuild of the simulator model (default: reuse sim_build)",
+    )
+    parser.add_argument(
         "--testcase",
         default=None,
         help="Optional cocotb testcase name to run",
@@ -88,7 +95,7 @@ def main(argv: list[str] | None = None) -> int:
         "sources": SOURCES,
         "hdl_toplevel": "csr_top",
         "build_dir": BUILD_DIR,
-        "always": True,
+        "always": args.rebuild,
         "timescale": ("1ns", "1ps"),
         "waves": waves,
     }
@@ -103,7 +110,14 @@ def main(argv: list[str] | None = None) -> int:
             raise SystemExit("verilator executable not found on PATH.")
         # PeakRDL-regblock writes different field_combo members from separate
         # always_comb blocks. Verilator 5 reports that as MULTIDRIVEN.
-        build_kwargs["build_args"] = ["-Wno-MULTIDRIVEN"]
+        # --x-initial/--x-assign unique make unreset flops show up as mismatches.
+        build_kwargs["build_args"] = [
+            "-Wno-MULTIDRIVEN",
+            "--x-initial",
+            "unique",
+            "--x-assign",
+            "unique",
+        ]
 
     runner.build(**build_kwargs)
     runner.test(

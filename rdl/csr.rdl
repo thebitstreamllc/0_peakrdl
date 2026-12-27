@@ -1,7 +1,6 @@
-
 addrmap csr {
-    name = "AXI-Stream Data Generator";
-    desc = "Basic register map for illustrative purposes";
+    name = "PYNQ-Z1 CSR Demo";
+    desc = "AXI4-Lite control and status registers for the PYNQ-Z1 PeakRDL demo";
 
     default regwidth = 32;
     default sw = rw;
@@ -18,7 +17,7 @@ addrmap csr {
 
     reg {
         name = "STATUS";
-        desc = "Date of build";
+        desc = "Button rising-edge count from the PYNQ-Z1 wrapper";
         field {
             hw = wr;
             sw = r;
@@ -27,7 +26,7 @@ addrmap csr {
 
     reg {
         name = "CONTROL";
-        desc = "Date of build";
+        desc = "PYNQ-Z1 LED0-LED3 output control";
         field {
             hw = r;
             sw = wr;
@@ -36,7 +35,7 @@ addrmap csr {
 
     reg {
         name = "SCRATCH";
-        desc = "Date of build";
+        desc = "Software scratch word for read/write checks";
         field {
             hw = r;
             sw = wr;
@@ -45,8 +44,6 @@ addrmap csr {
 
 
 
- 
 
 
 };
-

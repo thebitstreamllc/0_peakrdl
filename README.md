@@ -37,7 +37,7 @@ PeakRDL-regblock generated [`hw/rtl/CSR/csr.sv`](hw/rtl/CSR/csr.sv) and [`hw/rtl
 
 Hand-written RTL around the generated block:
 
-- [`hw/rtl/CSR/csr_wrap.sv`](hw/rtl/CSR/csr_wrap.sv) instantiates `csr`, counts rising edges on `i_button` into `STATUS.COUNT`, and drives `o_led[3:0]` from `CONTROL.LED`.
+- [`hw/rtl/CSR/csr_wrap.sv`](hw/rtl/CSR/csr_wrap.sv) instantiates `csr`, synchronizes `i_button` through a 3-flop `ASYNC_REG` chain, counts rising edges into `STATUS.COUNT`, and drives `o_led[3:0]` from `CONTROL.LED`. Synchronous `rst` clears both the counter and the synchronizer.
 - [`hw/rtl/CSR/csr_top.v`](hw/rtl/CSR/csr_top.v) is the Verilog top that exposes the AXI4-Lite, button, and LED ports.
 
 [`hw/constraints/pins.xdc`](hw/constraints/pins.xdc) maps `o_led[0:3]` to PYNQ-Z1 LED0–LED3 (`R14`, `P14`, `N16`, `M14`) and `i_button[0]` to BTN0 (`D19`).
@@ -71,10 +71,12 @@ Current files on this branch:
 │       └── runner.py       # cocotb 2.x Python runner
 └── sw/
     ├── pyproject.toml      # bitstream-csr-demo; PeakRDL, pytest, cocotb in the dev group
-    └── uv.lock             # committed lockfile for cross-platform reproducibility
+    ├── uv.lock             # committed lockfile for cross-platform reproducibility
+    └── csr_demo/
+        └── __init__.py     # Hatchling package stub declared in pyproject.toml
 ```
 
-`sw/pyproject.toml` names a `csr_demo` package and points pytest at `tests`. Those directories are **not in the repository yet**. Generated Python register-access code, HTML docs, and C headers are also **not committed**; you can produce them locally with PeakRDL after installing the `sw/` environment.
+`sw/pyproject.toml` points pytest at `tests`. The `sw/tests/` directory is **not in the repository yet**. Generated Python register-access code, HTML docs, and C headers are also **not committed**; you can produce them locally with PeakRDL after installing the `sw/` environment.
 
 Upcoming locations, **Coming soon (not yet added):**
 
@@ -91,7 +93,7 @@ overlay/                    # PYNQ overlay: .bit + .hwh
 
 Use this flow on a development PC. Python **3.10 or newer** is required (`requires-python = ">=3.10"` in `sw/pyproject.toml`).
 
-The project metadata lives in `sw/`, so run the Python commands from that directory. `.venv/` is gitignored. `sw/uv.lock` is committed so Windows and Linux resolve the same PeakRDL and pytest versions.
+The project metadata lives in `sw/`. From the repository root, use `uv --project sw ...`. `.venv/` is gitignored. `sw/uv.lock` is committed so Windows and Linux resolve the same PeakRDL, pytest, and cocotb versions.
 
 ### Install uv
 
@@ -115,11 +117,11 @@ Restart the shell if `uv` is not on `PATH` yet. Details: [uv installation](https
 
 ```bash
 git clone https://github.com/thebitstreamllc/0_peakrdl.git
-cd 0_peakrdl/sw
-uv sync
+cd 0_peakrdl
+uv --project sw sync
 ```
 
-`uv sync` creates `sw/.venv` and installs the locked **dev** group: `peakrdl`, `peakrdl-regblock`, `peakrdl-python`, `peakrdl-html`, `pytest`, and `cocotb`. Runtime `dependencies` in `pyproject.toml` are empty on purpose: the PYNQ-Z1 already ships PYNQ, and this laptop environment is for PeakRDL generation, host tests, and RTL simulation.
+`uv --project sw sync` creates `sw/.venv` and installs the locked **dev** group: `peakrdl`, `peakrdl-regblock`, `peakrdl-python`, `peakrdl-html`, `pytest`, and `cocotb`. Runtime `dependencies` in `pyproject.toml` are empty on purpose: the PYNQ-Z1 already ships PYNQ, and this laptop environment is for PeakRDL generation, host tests, and RTL simulation.
 
 Activate the venv if you want a long-lived shell:
 
@@ -165,57 +167,62 @@ The pip path does not consume `uv.lock`. Prefer `uv sync` when you want the comm
 
 ### Regenerate PeakRDL outputs
 
-From `sw/`, with the environment active (or with `uv run`):
+From the repository root:
 
 Regenerate the committed CSR RTL. `--cpuif axi4-lite-flat` matches the discrete `s_axil_*` ports in `hw/rtl/CSR/csr.sv`. This overwrites only the generated files `csr.sv` and `csr_pkg.sv`; leave `csr_wrap.sv` and `csr_top.v` in place.
 
 ```bash
-cd 0_peakrdl/sw
-uv run peakrdl regblock ../rdl/csr.rdl -o ../hw/rtl/CSR --cpuif axi4-lite-flat
+cd 0_peakrdl
+uv --project sw run peakrdl regblock rdl/csr.rdl -o hw/rtl/CSR --cpuif axi4-lite-flat
 ```
 
 Optional outputs that are **not committed today**:
 
 ```bash
 # Python register access layer (creates ./csr/ under sw/)
-uv run peakrdl python ../rdl/csr.rdl -o .
+uv --project sw run peakrdl python rdl/csr.rdl -o sw
 
 # HTML register documentation
-uv run peakrdl html ../rdl/csr.rdl -o ../docs/csr_html
+uv --project sw run peakrdl html rdl/csr.rdl -o docs/csr_html
 
 # C header, useful later for the Part 2 Vitis walkthrough
-uv run peakrdl c-header ../rdl/csr.rdl -o ../docs/csr.h
+uv --project sw run peakrdl c-header rdl/csr.rdl -o docs/csr.h
 ```
 
 There is no `peakrdl.toml` in the repo; pass options on the command line as shown.
 
 ### Host tests and simulation
 
-`pytest` is a declared dev dependency, and `sw/pyproject.toml` sets `testpaths = ["tests"]`. The `sw/tests/` directory is **not in the repository yet**. From `sw/`, `uv run pytest` currently collects **0 tests**.
+`pytest` is a declared dev dependency, and `sw/pyproject.toml` sets `testpaths = ["tests"]`. The `sw/tests/` directory is **not in the repository yet**. From the repository root, `uv --project sw run pytest` currently collects **0 tests**.
 
-RTL simulation lives under `hw/sim/` and runs outside Vivado. `hw/sim/axil_master.py` is a reusable cocotb AXI4-Lite master for the flattened `s_axil_*` ports on `csr_top`. `hw/sim/test_csr_top.py` checks reset defaults, every register in `rdl/csr.rdl`, button rising-edge counting, LED outputs, `WSTRB` byte strobes, register isolation, and back-to-back PS transactions.
+RTL simulation lives under `hw/sim/` and runs outside Vivado. `hw/sim/axil_master.py` is a reusable cocotb AXI4-Lite master for the flattened `s_axil_*` ports on `csr_top`. `hw/sim/test_csr_top.py` checks reset defaults, every register in `rdl/csr.rdl`, button rising-edge counting, LED outputs, `WSTRB` byte strobes, register isolation, back-to-back PS transactions, mid-run reset, and unmapped offsets.
 
 Install a simulator first. **Verilator 5.036 or newer** is required for this RTL: PeakRDL-regblock emits SystemVerilog unpacked structs that Icarus Verilog 12 does not compile. The runner still accepts `--sim icarus` if a future Icarus release can build the design. cocotb 2.1 also needs Verilator >= 5.036. Ubuntu 24.04's `apt` package is 5.020, so build Verilator from source on that release, or use a newer distro / Windows build that already provides 5.036+.
 
-From the repository root, after `uv sync` in `sw/`:
+From the repository root:
 
 **Linux and Windows 11:**
 
 ```bash
-cd 0_peakrdl/sw
-uv sync
-uv run python ../hw/sim/runner.py
+cd 0_peakrdl
+uv --project sw sync
+uv --project sw run python hw/sim/runner.py --sim verilator
+```
+
+The runner reuses `hw/sim/sim_build/` by default. Pass `--rebuild` after RTL changes:
+
+```bash
+uv --project sw run python hw/sim/runner.py --sim verilator --rebuild
 ```
 
 Optional flags:
 
 ```bash
-uv run python ../hw/sim/runner.py --sim verilator
-uv run python ../hw/sim/runner.py --waves
-uv run python ../hw/sim/runner.py --testcase test_scratch_read_write_and_wstrb
+uv --project sw run python hw/sim/runner.py --sim verilator --waves
+uv --project sw run python hw/sim/runner.py --sim verilator --testcase test_scratch_read_write_and_wstrb
 ```
 
-`SIM=verilator` and `WAVES=1` are also honored. Build products go to `hw/sim/sim_build/`; the xUnit report is `hw/sim/results.xml`. Both paths are gitignored.
+`SIM=verilator` and `WAVES=1` are also honored. Verilator builds use `--x-initial unique` and `--x-assign unique` so unreset flops show up as test failures. Build products go to `hw/sim/sim_build/`; the xUnit report is `hw/sim/results.xml`. Both paths are gitignored.
 
 ## Running on a PYNQ-Z1 board (once the overlay is added)
 
