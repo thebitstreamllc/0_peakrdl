@@ -1,0 +1,52 @@
+
+addrmap csr {
+    name = "AXI-Stream Data Generator";
+    desc = "Basic register map for illustrative purposes";
+
+    default regwidth = 32;
+    default sw = rw;
+    default hw = r;
+
+
+    reg {
+        name = "TIMESTAMP";
+        desc = "Date of build";
+        field {
+            sw = r;
+        } TIMESTAMP[31:0] = 0x12272026;
+    } TIMESTAMP @ 0x00;
+
+    reg {
+        name = "STATUS";
+        desc = "Date of build";
+        field {
+            hw = wr;
+            sw = r;
+        } COUNT[31:0] = 0;
+    } STATUS @ 0x04;
+
+    reg {
+        name = "CONTROL";
+        desc = "Date of build";
+        field {
+            hw = r;
+            sw = wr;
+        } LED[3:0] = 0;
+    } CONTROL @ 0x08;
+
+    reg {
+        name = "SCRATCH";
+        desc = "Date of build";
+        field {
+            hw = r;
+            sw = wr;
+        } WORD[31:0] = 0;
+    } SCRATCH @ 0x10;
+
+
+
+ 
+
+
+};
+

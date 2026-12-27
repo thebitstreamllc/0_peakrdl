@@ -1,0 +1,7 @@
+# Python / uv
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+# Keep sw/uv.lock committed for reproducible laptop & CI runs

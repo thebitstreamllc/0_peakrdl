@@ -1,0 +1,13 @@
+# Normalize text files to LF across Windows and Linux
+* text=auto eol=lf
+
+# Keep CRLF for Windows batch scripts (if you ever add any)
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Treat FPGA bitstreams and media as binary
+*.bit binary
+*.bin binary
+*.png binary
+*.jpg binary
+*.pdf binary
