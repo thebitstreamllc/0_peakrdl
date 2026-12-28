@@ -14,3 +14,15 @@ results.xml
 
 # Vivado project output
 hw/build/
+
+# Vivado launch artifacts written to the working directory
+vivado*.log
+vivado*.jou
+vivado*.str
+.Xil/
+webtalk*.log
+webtalk*.jou
+webtalk*.str
+usage_statistics_webtalk.*
+*.backup.log
+*.backup.jou

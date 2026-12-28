@@ -9,16 +9,15 @@ Python/PYNQ verification on the board is the software path for this part. A comp
 
 ## Current status
 
-This branch (`add-overlay`) includes the SystemRDL source, generated CSR RTL, board pin constraints, laptop Python environment, the `hw/sim/` cocotb testbench, the PYNQ overlay [`overlay/current.xsa`](overlay/current.xsa), and the board notebook [`notebooks/00_peakrdl.ipynb`](notebooks/00_peakrdl.ipynb).
+This branch (`add-overlay`) includes the SystemRDL source, generated CSR RTL, board pin constraints, laptop Python environment, the `hw/sim/` cocotb testbench, Vivado 2025.2 project Tcl under [`hw/scripts/`](hw/scripts/), the PYNQ overlay [`overlay/current.xsa`](overlay/current.xsa), and the board notebook [`notebooks/00_peakrdl.ipynb`](notebooks/00_peakrdl.ipynb).
 
 [`overlay/current.xsa`](overlay/current.xsa) is a Vivado 2025.2 hardware platform for the PYNQ-Z1. It packages the bitstream and hardware handoff. It loads directly on PYNQ 3.0+ with `pynq.Overlay`, and the CSR block is reachable with `pynq.MMIO`.
 
+You can load the overlay on a PYNQ-Z1, run the notebook, inspect the register map, regenerate PeakRDL outputs, run the self-checking RTL simulation, and recreate the Vivado project in `hw/build/`. Start with [Quickstart](#quickstart).
+
 **Coming soon (not yet added):**
 
-- Vivado Tcl scripts
 - Host unit tests under `sw/tests/`
-
-Until those land, you can load the overlay on a PYNQ-Z1, run the notebook, inspect the register map, regenerate PeakRDL outputs, and run the self-checking RTL simulation. Start with [Quickstart](#quickstart).
 
 ## What the design does
 
@@ -57,7 +56,7 @@ Current files on this branch:
 │   └── devcontainer.json   # VS Code / Cursor Reopen in Container
 ├── .gitattributes          # LF text; *.bit / *.bin treated as binary
 ├── .dockerignore           # keeps host venvs and sim artifacts out of the image
-├── .gitignore              # ignores .venv/, caches, and simulation artifacts
+├── .gitignore              # ignores .venv/, caches, sim, and Vivado artifacts
 ├── rdl/
 │   └── csr.rdl             # SystemRDL source of truth
 ├── hw/
@@ -69,6 +68,9 @@ Current files on this branch:
 │   │       ├── csr_pkg.sv  # PeakRDL-regblock generated package
 │   │       ├── csr_wrap.sv # button counter + LED wiring
 │   │       └── csr_top.v   # design top
+│   ├── scripts/
+│   │   ├── create_project.tcl  # Vivado 2025.2 project recreation
+│   │   └── main_bd.tcl         # PS7 + SmartConnect block design
 │   └── sim/
 │       ├── axil_master.py  # reusable AXI4-Lite cocotb master
 │       ├── test_csr_top.py # self-checking register tests
@@ -86,15 +88,9 @@ Current files on this branch:
 
 `sw/pyproject.toml` points pytest at `tests`. The `sw/tests/` directory is **not in the repository yet**. Generated Python register-access code, HTML docs, and C headers are also **not committed**; you can produce them locally with PeakRDL after installing the `sw/` environment.
 
-Upcoming locations, **Coming soon (not yet added):**
+`hw/build/` is generated Vivado output. It is gitignored and can be recreated with [`hw/scripts/create_project.tcl`](hw/scripts/create_project.tcl).
 
-```text
-hw/scripts/                 # Vivado 2025.2 Project-mode Tcl
-                            #   create_project.tcl, bd_system.tcl, build.tcl
-hw/build/                   # Vivado project output (planned to stay gitignored)
-```
-
-`.gitignore` ignores Python virtualenvs and caches (`.venv/`, `__pycache__/`, `*.py[cod]`, `*.egg-info/`, `.pytest_cache/`) and simulation artifacts (`hw/sim/sim_build/`, `*.vcd`, `*.fst`, `results.xml`). `sw/uv.lock` is committed. `hw/build/` is not listed yet because the Vivado Tcl flow has not been added.
+`.gitignore` ignores Python virtualenvs and caches (`.venv/`, `__pycache__/`, `*.py[cod]`, `*.egg-info/`, `.pytest_cache/`), simulation artifacts (`hw/sim/sim_build/`, `*.vcd`, `*.fst`, `results.xml`), Vivado project output (`hw/build/`), and Vivado launch artifacts (`vivado*.log`, `vivado*.jou`, `vivado*.str`, `.Xil/`, and related webtalk files). `sw/uv.lock` is committed.
 
 ## Quickstart
 
@@ -338,27 +334,59 @@ On the PYNQ-Z1, use the board image’s preinstalled environment at `/usr/local/
 
 Open `notebooks/00_peakrdl.ipynb` and run the cells in order. There is no separate board CLI script in the repository.
 
-## Rebuilding in Vivado 2025.2 (upcoming)
+## Rebuilding in Vivado 2025.2
 
-**Coming soon (not yet added):** Vivado Tcl scripts for recreating the project from this tree.
+[`hw/scripts/create_project.tcl`](hw/scripts/create_project.tcl) recreates the PYNQ-Z1 project in **Vivado 2025.2 Project mode**. It resolves paths from the script directory, adds [`hw/rtl/`](hw/rtl/) and [`hw/constraints/pins.xdc`](hw/constraints/pins.xdc) with `add_files -norecurse`, then sources [`hw/scripts/main_bd.tcl`](hw/scripts/main_bd.tcl) to build the PS7 + SmartConnect block design.
 
-The planned rebuild uses **Vivado 2025.2 Project mode** so Windows and Linux users can run the same batch commands:
+The default output is `hw/build/peakrdl_pynq_z1/` (`hw/build/peakrdl_pynq_z1/peakrdl_pynq_z1.xpr`). `hw/build/` is gitignored and regenerable. RTL and constraints stay **in place**: regenerating PeakRDL outputs or editing the wrapper, top, or pin file updates the open project directly.
 
-- `hw/scripts/create_project.tcl`
-- `hw/scripts/bd_system.tcl`
-- `hw/scripts/build.tcl`
+Put Vivado 2025.2 on `PATH` first. On Linux, source `<Vivado>/2025.2/Vivado/settings64.sh`. On Windows, open the Vivado 2025.2 Tcl shell or run `settings64.bat`. Run the commands below from the repository root.
 
-plus Digilent PYNQ-Z1 board files. After those scripts are in the tree, a typical rebuild will look like:
+### Batch CLI
+
+Linux Bash, Windows PowerShell, and Windows cmd all accept the same batch invocation:
 
 ```bash
 vivado -mode batch -source hw/scripts/create_project.tcl
-vivado -mode batch -source hw/scripts/bd_system.tcl
-vivado -mode batch -source hw/scripts/build.tcl
 ```
 
-`hw/build/` is the planned Vivado output directory and is intended to stay gitignored.
+Optional overrides go after `-tclargs`. The script accepts `--project_name`, `--build_dir`, and `--board_repo`.
 
-Today the hardware sources you can open in Vivado by hand are the RTL under `hw/rtl/CSR/` and the pin file `hw/constraints/pins.xdc`. The committed board artifact is [`overlay/current.xsa`](overlay/current.xsa). The Tcl rebuild scripts are not in the repository yet.
+**Linux / macOS (Bash):**
+
+```bash
+vivado -mode batch -source hw/scripts/create_project.tcl -tclargs --project_name peakrdl_pynq_z1 --build_dir hw/build --board_repo /path/to/board_files
+```
+
+**Windows 11 (PowerShell or cmd):**
+
+```powershell
+vivado -mode batch -source hw/scripts/create_project.tcl -tclargs --project_name peakrdl_pynq_z1 --build_dir hw/build --board_repo "C:\path\to\board_files"
+```
+
+Vivado writes `vivado.log`, `vivado.jou`, `vivado*.str`, and `.Xil/` in the working directory. `.gitignore` already covers those files, so `git status` stays clean after a repo-root run. To skip the journal and log:
+
+```bash
+vivado -mode batch -nojournal -nolog -source hw/scripts/create_project.tcl
+```
+
+### GUI
+
+1. Open Vivado 2025.2.
+2. In the Tcl Console, `cd` to the repository root and run `source hw/scripts/create_project.tcl`. You can also `source` the script by path from any working directory; it locates `hw/rtl/` and `hw/constraints/` from its own location.
+3. After generation, open `hw/build/peakrdl_pynq_z1/peakrdl_pynq_z1.xpr`.
+
+### Digilent PYNQ-Z1 board files
+
+The script looks for board part `www.digilentinc.com:pynq-z1:part0:1.0`. When that board part is installed, the project uses it. When it is absent, the script continues with `-part xc7z020clg400-1` and prints a warning. Pass `--board_repo` to point at a Digilent board-file repository:
+
+```bash
+vivado -mode batch -source hw/scripts/create_project.tcl -tclargs --board_repo /path/to/board_files
+```
+
+### Bitstream and Export Hardware
+
+`create_project.tcl` stops after the project, block design, and HDL wrapper are in place. Open the generated `.xpr`, run synthesis and implementation, then **Generate Bitstream**. Use **File → Export → Export Hardware**, include the bitstream, and write an `.xsa`. That hardware platform is the same kind of PYNQ 3.0+ overlay as the committed [`overlay/current.xsa`](overlay/current.xsa).
 
 ## License
 
