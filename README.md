@@ -9,7 +9,7 @@ Python/PYNQ verification on the board is the software path for this part. A comp
 
 ## Current status
 
-This branch (`add-overlay`) includes the SystemRDL source, generated CSR RTL, board pin constraints, laptop Python environment, the `hw/sim/` cocotb testbench, Vivado 2025.2 project Tcl under [`hw/scripts/`](hw/scripts/), the PYNQ overlay [`overlay/current.xsa`](overlay/current.xsa), and the board notebook [`notebooks/00_peakrdl.ipynb`](notebooks/00_peakrdl.ipynb).
+This repository includes the SystemRDL source, generated CSR RTL, board pin constraints, laptop Python environment, the `hw/sim/` cocotb testbench, Vivado 2025.2 project Tcl under [`hw/scripts/`](hw/scripts/), the PYNQ overlay [`overlay/current.xsa`](overlay/current.xsa), and the board notebook [`notebooks/00_peakrdl.ipynb`](notebooks/00_peakrdl.ipynb).
 
 [`overlay/current.xsa`](overlay/current.xsa) is a Vivado 2025.2 hardware platform for the PYNQ-Z1. It packages the bitstream and hardware handoff. It loads directly on PYNQ 3.0+ with `pynq.Overlay`, and the CSR block is reachable with `pynq.MMIO`.
 
@@ -45,7 +45,7 @@ There is no `peakrdl.toml` and no regeneration script in the tree. Use the PeakR
 
 ## Repository layout
 
-Current files on this branch:
+Current files:
 
 ```text
 .
@@ -96,13 +96,13 @@ Pick the path that matches what you want to do. Windows 11 PowerShell and Linux/
 
 ### Tier 1 — Run on a PYNQ-Z1 board
 
-This branch has [`overlay/current.xsa`](overlay/current.xsa) and [`notebooks/00_peakrdl.ipynb`](notebooks/00_peakrdl.ipynb). Use a PYNQ 3.0 or newer image.
+This repository has [`overlay/current.xsa`](overlay/current.xsa) and [`notebooks/00_peakrdl.ipynb`](notebooks/00_peakrdl.ipynb). Use a PYNQ 3.0 or newer image.
 
-Clone this branch into PYNQ’s Jupyter notebooks directory so the project shows up in JupyterLab at [http://pynq:9090](http://pynq:9090):
+Clone the repository into PYNQ’s Jupyter notebooks directory so the project shows up in JupyterLab at [http://pynq:9090](http://pynq:9090):
 
 ```bash
 cd /home/xilinx/jupyter_notebooks
-git clone -b add-overlay https://github.com/thebitstreamllc/0_peakrdl.git 0_peakrdl
+git clone https://github.com/thebitstreamllc/0_peakrdl.git 0_peakrdl
 ```
 
 That creates `/home/xilinx/jupyter_notebooks/0_peakrdl`. Use `/usr/local/share/pynq-venv`. Do **not** create a new virtualenv on the board, and do **not** run `pip install pynq`.
@@ -318,11 +318,11 @@ Ubuntu 24.04's `apt` Verilator package is 5.020, which is too old for cocotb 2.1
 
 [`overlay/current.xsa`](overlay/current.xsa) loads on PYNQ 3.0+ with `Overlay`, and the CSR registers are accessed with `MMIO`. [`notebooks/00_peakrdl.ipynb`](notebooks/00_peakrdl.ipynb) is the board walkthrough for that path.
 
-Clone this branch into PYNQ’s Jupyter notebooks directory so the project shows up in JupyterLab at [http://pynq:9090](http://pynq:9090):
+Clone the repository into PYNQ’s Jupyter notebooks directory so the project shows up in JupyterLab at [http://pynq:9090](http://pynq:9090):
 
 ```bash
 cd /home/xilinx/jupyter_notebooks
-git clone -b add-overlay https://github.com/thebitstreamllc/0_peakrdl.git 0_peakrdl
+git clone https://github.com/thebitstreamllc/0_peakrdl.git 0_peakrdl
 cp /home/xilinx/jupyter_notebooks/0_peakrdl/overlay/current.xsa /home/xilinx/current.xsa
 ```
 
