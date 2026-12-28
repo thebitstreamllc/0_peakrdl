@@ -25,7 +25,9 @@ from cocotb_tools.runner import get_runner
 SIM_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SIM_DIR.parents[1]
 RTL_DIR = REPO_ROOT / "hw" / "rtl" / "CSR"
-BUILD_DIR = SIM_DIR / "sim_build"
+# Docker sets SIM_BUILD_DIR=/opt/sim_build so a bind-mounted host tree cannot
+# reuse a stale native Verilator build with absolute host paths.
+BUILD_DIR = Path(os.environ.get("SIM_BUILD_DIR", SIM_DIR / "sim_build"))
 RESULTS_XML = SIM_DIR / "results.xml"
 
 SOURCES = [
@@ -89,6 +91,8 @@ def main(argv: list[str] | None = None) -> int:
     missing = [path for path in SOURCES if not path.is_file()]
     if missing:
         raise SystemExit("Missing RTL sources:\n" + "\n".join(str(path) for path in missing))
+
+    BUILD_DIR.mkdir(parents=True, exist_ok=True)
 
     runner = get_runner(sim)
     build_kwargs = {

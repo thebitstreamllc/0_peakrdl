@@ -53,6 +53,7 @@ Current files on this branch:
 ├── LICENSE
 ├── README.md
 ├── .gitattributes          # LF text; *.bit / *.bin treated as binary
+├── .dockerignore           # keeps host venvs and sim artifacts out of the image
 ├── .gitignore              # ignores .venv/, caches, and simulation artifacts
 ├── rdl/
 │   └── csr.rdl             # SystemRDL source of truth
@@ -67,6 +68,7 @@ Current files on this branch:
 │   │       └── csr_top.v   # design top
 │   └── sim/
 │       ├── axil_master.py  # reusable AXI4-Lite cocotb master
+│       ├── Dockerfile      # Verilator + cocotb image for Windows/macOS/Linux
 │       ├── test_csr_top.py # self-checking register tests
 │       └── runner.py       # cocotb 2.x Python runner
 └── sw/
@@ -197,11 +199,55 @@ There is no `peakrdl.toml` in the repo; pass options on the command line as show
 
 RTL simulation lives under `hw/sim/` and runs outside Vivado. `hw/sim/axil_master.py` is a reusable cocotb AXI4-Lite master for the flattened `s_axil_*` ports on `csr_top`. `hw/sim/test_csr_top.py` checks reset defaults, every register in `rdl/csr.rdl`, button rising-edge counting, LED outputs, `WSTRB` byte strobes, register isolation, back-to-back PS transactions, mid-run reset, and unmapped offsets.
 
-Install a simulator first. **Verilator 5.036 or newer** is required for this RTL: PeakRDL-regblock emits SystemVerilog unpacked structs that Icarus Verilog 12 does not compile. The runner still accepts `--sim icarus` if a future Icarus release can build the design. cocotb 2.1 also needs Verilator >= 5.036. Ubuntu 24.04's `apt` package is 5.020, so build Verilator from source on that release, or use a newer distro / Windows build that already provides 5.036+.
+**Verilator 5.036 or newer** is required for this RTL: PeakRDL-regblock emits SystemVerilog unpacked structs that Icarus Verilog 12 does not compile. The runner still accepts `--sim icarus` if a future Icarus release can build the design. cocotb 2.1 also needs Verilator >= 5.036.
+
+#### Docker (recommended on Windows, macOS, and Linux)
+
+Use Docker when you want one command and no local Verilator install. The image is based on the official [`verilator/verilator:v5.044`](https://hub.docker.com/r/verilator/verilator) tag (Verilator 5.044) and preinstalls the locked `sw/` Python environment into `/opt/venv`, outside the bind-mounted repo. That keeps a Windows `sw/.venv` from colliding with the container.
+
+Install [Docker Desktop](https://docs.docker.com/desktop/) (Windows/macOS) or Docker Engine (Linux). From the repository root:
+
+**Windows 11 (PowerShell):**
+
+```powershell
+cd 0_peakrdl
+docker build -f hw/sim/Dockerfile -t 0-peakrdl-sim .
+docker run --rm -v "${PWD}:/work" 0-peakrdl-sim
+```
+
+**Linux / macOS:**
+
+```bash
+cd 0_peakrdl
+docker build -f hw/sim/Dockerfile -t 0-peakrdl-sim .
+docker run --rm -v "$(pwd):/work" 0-peakrdl-sim
+```
+
+The default `docker run` executes the full Verilator + cocotb suite. Append runner flags after the image name:
+
+**Windows 11 (PowerShell):**
+
+```powershell
+docker run --rm -v "${PWD}:/work" 0-peakrdl-sim --rebuild
+docker run --rm -v "${PWD}:/work" 0-peakrdl-sim --waves
+docker run --rm -v "${PWD}:/work" 0-peakrdl-sim --testcase test_scratch_read_write_and_wstrb
+```
+
+**Linux / macOS:**
+
+```bash
+docker run --rm -v "$(pwd):/work" 0-peakrdl-sim --rebuild
+docker run --rm -v "$(pwd):/work" 0-peakrdl-sim --waves
+docker run --rm -v "$(pwd):/work" 0-peakrdl-sim --testcase test_scratch_read_write_and_wstrb
+```
+
+Inside the container, Verilator build products go to `/opt/sim_build` so a host `hw/sim/sim_build/` from a native run is not reused. Waveforms and `hw/sim/results.xml` are written into the mounted repo and stay gitignored.
+
+#### Native Linux / WSL2
+
+If Verilator 5.036+ is already installed, you can run the same suite without Docker. Ubuntu 24.04's `apt` package is 5.020, so build Verilator from source on that release, use WSL2 with a newer Verilator, or use the Docker flow above.
 
 From the repository root:
-
-**Linux and Windows 11:**
 
 ```bash
 cd 0_peakrdl
@@ -222,7 +268,7 @@ uv --project sw run python hw/sim/runner.py --sim verilator --waves
 uv --project sw run python hw/sim/runner.py --sim verilator --testcase test_scratch_read_write_and_wstrb
 ```
 
-`SIM=verilator` and `WAVES=1` are also honored. Verilator builds use `--x-initial unique` and `--x-assign unique` so unreset flops show up as test failures. Build products go to `hw/sim/sim_build/`; the xUnit report is `hw/sim/results.xml`. Both paths are gitignored.
+`SIM=verilator` and `WAVES=1` are also honored. Verilator builds use `--x-initial unique` and `--x-assign unique` so unreset flops show up as test failures. Native build products go to `hw/sim/sim_build/`; the xUnit report is `hw/sim/results.xml`. Both paths are gitignored.
 
 ## Running on a PYNQ-Z1 board (once the overlay is added)
 
