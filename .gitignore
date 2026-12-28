@@ -11,3 +11,6 @@ hw/sim/sim_build/
 *.vcd
 *.fst
 results.xml
+
+# Vivado project output
+hw/build/
