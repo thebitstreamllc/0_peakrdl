@@ -4,10 +4,25 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .pytest_cache/
-# Keep sw/uv.lock committed for reproducible laptop & CI runs
+# Keep sw/uv.lock committed for reproducible laptop runs
 
 # cocotb / simulator artifacts
 hw/sim/sim_build/
 *.vcd
 *.fst
 results.xml
+
+# Vivado project output
+hw/build/
+
+# Vivado launch artifacts written to the working directory
+vivado*.log
+vivado*.jou
+vivado*.str
+.Xil/
+webtalk*.log
+webtalk*.jou
+webtalk*.str
+usage_statistics_webtalk.*
+*.backup.log
+*.backup.jou
