@@ -81,9 +81,7 @@ Current files on this branch:
 │   └── 00_peakrdl.ipynb    # PYNQ Overlay + MMIO board walkthrough
 └── sw/
     ├── pyproject.toml      # bitstream-csr-demo; PeakRDL, pytest, cocotb in the dev group
-    ├── uv.lock             # committed lockfile for cross-platform reproducibility
-    └── csr_demo/
-        └── __init__.py     # Hatchling package stub declared in pyproject.toml
+    └── uv.lock             # committed lockfile for cross-platform reproducibility
 ```
 
 `sw/pyproject.toml` points pytest at `tests`. The `sw/tests/` directory is **not in the repository yet**. Generated Python register-access code, HTML docs, and C headers are also **not committed**; you can produce them locally with PeakRDL after installing the `sw/` environment.

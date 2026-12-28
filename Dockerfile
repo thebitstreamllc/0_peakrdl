@@ -35,7 +35,6 @@ ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
 WORKDIR /work
 
 COPY sw/pyproject.toml sw/uv.lock /work/sw/
-COPY sw/csr_demo /work/sw/csr_demo
 
 RUN uv --project sw sync --frozen \
     && verilator --version \
