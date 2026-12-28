@@ -1,14 +1,13 @@
 # syntax=docker/dockerfile:1
-# Turnkey Verilator + cocotb simulation image for the PYNQ-Z1 CSR demo.
+# Unified non-Vivado development image for the PYNQ-Z1 PeakRDL CSR demo.
 # Build from the repository root:
-#   docker build -f hw/sim/Dockerfile -t 0-peakrdl-sim .
+#   docker build -t 0-peakrdl .
 
 FROM verilator/verilator:v5.044
 
-# The upstream image entrypoint wraps the Verilator binary. Replace it so this
-# image can run the cocotb regression instead.
+# The upstream image entrypoint wraps the Verilator binary. Clear it so this
+# image can run PeakRDL, pytest, cocotb, or an interactive shell.
 ENTRYPOINT []
-CMD []
 
 USER root
 
@@ -40,6 +39,10 @@ COPY sw/csr_demo /work/sw/csr_demo
 
 RUN uv --project sw sync --frozen \
     && verilator --version \
-    && uv --project sw run --no-sync python -c "import cocotb; print('cocotb', cocotb.__version__)"
+    && python -c "import cocotb; print('cocotb', cocotb.__version__)" \
+    && peakrdl --version \
+    && pytest --version
 
-ENTRYPOINT ["uv", "--project", "sw", "run", "--no-sync", "python", "hw/sim/runner.py", "--sim", "verilator"]
+# Default action is the self-checking Verilator + cocotb regression.
+# Override CMD to run PeakRDL, pytest, or bash.
+CMD ["python", "hw/sim/runner.py", "--sim", "verilator"]

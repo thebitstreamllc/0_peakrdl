@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
 """Cross-platform cocotb runner for the ``csr_top`` self-checking testbench.
 
-Runs outside Vivado with Verilator (>= 5.036) or Icarus Verilog. From the
-repository root:
+Runs outside Vivado with Verilator (>= 5.036) or Icarus Verilog.
+
+Docker (from the repository root):
+
+    docker build -t 0-peakrdl .
+    docker run --rm -v "${PWD}:/work" 0-peakrdl
+    docker run --rm -v "${PWD}:/work" 0-peakrdl python hw/sim/runner.py --sim verilator --waves
+
+Native fallback:
 
     uv --project sw sync
     uv --project sw run python hw/sim/runner.py --sim verilator
     uv --project sw run python hw/sim/runner.py --sim verilator --rebuild
-    uv --project sw run python hw/sim/runner.py --sim icarus
-    uv --project sw run python hw/sim/runner.py --waves
 """
 
 from __future__ import annotations
