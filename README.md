@@ -9,18 +9,16 @@ Python/PYNQ verification on the board is the software path for this part. A comp
 
 ## Current status
 
-This tree is a **work in progress**. The SystemRDL source, generated CSR RTL, board pin constraints, laptop Python environment, and the `hw/sim/` cocotb testbench are in the repo today.
+This branch (`add-overlay`) includes the SystemRDL source, generated CSR RTL, board pin constraints, laptop Python environment, the `hw/sim/` cocotb testbench, the PYNQ overlay [`overlay/current.xsa`](overlay/current.xsa), and the board notebook [`notebooks/00_peakrdl.ipynb`](notebooks/00_peakrdl.ipynb).
+
+[`overlay/current.xsa`](overlay/current.xsa) is a Vivado 2025.2 hardware platform for the PYNQ-Z1. It packages the bitstream and hardware handoff. It loads directly on PYNQ 3.0+ with `pynq.Overlay`, and the CSR block is reachable with `pynq.MMIO`.
 
 **Coming soon (not yet added):**
 
 - Vivado Tcl scripts
-- Bitstreams (`.bit`)
-- Hardware handoff files (`.hwh`)
-- PYNQ overlays
-- Jupyter notebooks and board verification scripts
 - Host unit tests under `sw/tests/`
 
-Until those land, you can inspect the register map, regenerate PeakRDL outputs, run the self-checking RTL simulation, and follow the planned board and Vivado flows below. You cannot yet load a bitstream or run this demo on a PYNQ-Z1 from files in this repository. Start with [Quickstart](#quickstart).
+Until those land, you can load the overlay on a PYNQ-Z1, run the notebook, inspect the register map, regenerate PeakRDL outputs, and run the self-checking RTL simulation. Start with [Quickstart](#quickstart).
 
 ## What the design does
 
@@ -42,6 +40,8 @@ Hand-written RTL around the generated block:
 
 [`hw/constraints/pins.xdc`](hw/constraints/pins.xdc) maps `o_led[0:3]` to PYNQ-Z1 LED0–LED3 (`R14`, `P14`, `N16`, `M14`) and `i_button[0]` to BTN0 (`D19`).
 
+In [`overlay/current.xsa`](overlay/current.xsa), `csr_top_0` is mapped at `0x40000000`–`0x4000007F` on the PS `M_AXI_GP0` port.
+
 There is no `peakrdl.toml` and no regeneration script in the tree. Use the PeakRDL CLI commands in [Quickstart](#quickstart).
 
 ## Repository layout
@@ -54,10 +54,7 @@ Current files on this branch:
 ├── README.md
 ├── Dockerfile              # unified non-Vivado image: PeakRDL, cocotb, pytest, shell
 ├── .devcontainer/
-│   └── devcontainer.json   # Codespaces / VS Code / Cursor Reopen in Container
-├── .github/
-│   └── workflows/
-│       └── ci.yml          # Docker build, 11/11 sim, GHCR publish on main
+│   └── devcontainer.json   # VS Code / Cursor Reopen in Container
 ├── .gitattributes          # LF text; *.bit / *.bin treated as binary
 ├── .dockerignore           # keeps host venvs and sim artifacts out of the image
 ├── .gitignore              # ignores .venv/, caches, and simulation artifacts
@@ -76,6 +73,10 @@ Current files on this branch:
 │       ├── axil_master.py  # reusable AXI4-Lite cocotb master
 │       ├── test_csr_top.py # self-checking register tests
 │       └── runner.py       # cocotb 2.x Python runner
+├── overlay/
+│   └── current.xsa         # PYNQ 3.0+ overlay: bitstream + hardware handoff
+├── notebooks/
+│   └── 00_peakrdl.ipynb    # PYNQ Overlay + MMIO board walkthrough
 └── sw/
     ├── pyproject.toml      # bitstream-csr-demo; PeakRDL, pytest, cocotb in the dev group
     ├── uv.lock             # committed lockfile for cross-platform reproducibility
@@ -91,33 +92,42 @@ Upcoming locations, **Coming soon (not yet added):**
 hw/scripts/                 # Vivado 2025.2 Project-mode Tcl
                             #   create_project.tcl, bd_system.tcl, build.tcl
 hw/build/                   # Vivado project output (planned to stay gitignored)
-overlay/                    # PYNQ overlay: .bit + .hwh
 ```
 
-`.gitignore` ignores Python virtualenvs and caches (`.venv/`, `__pycache__/`, `*.py[cod]`, `*.egg-info/`, `.pytest_cache/`) and simulation artifacts (`hw/sim/sim_build/`, `*.vcd`, `*.fst`, `results.xml`). `sw/uv.lock` is committed. `hw/build/` is not listed yet because the Vivado flow has not been added.
+`.gitignore` ignores Python virtualenvs and caches (`.venv/`, `__pycache__/`, `*.py[cod]`, `*.egg-info/`, `.pytest_cache/`) and simulation artifacts (`hw/sim/sim_build/`, `*.vcd`, `*.fst`, `results.xml`). `sw/uv.lock` is committed. `hw/build/` is not listed yet because the Vivado Tcl flow has not been added.
 
 ## Quickstart
 
 Pick the path that matches what you want to do. Windows 11 PowerShell and Linux/macOS commands are listed separately where the shell syntax differs.
 
-### Tier 1 — Run on a PYNQ-Z1 board (zero local tools)
+### Tier 1 — Run on a PYNQ-Z1 board
 
-**Coming soon (not yet added):** this repository does not yet contain a `.bit`, `.hwh`, overlay package, Jupyter notebook, or board CLI script. When those files land, clone on the board and use the preinstalled PYNQ environment.
+This branch has [`overlay/current.xsa`](overlay/current.xsa) and [`notebooks/00_peakrdl.ipynb`](notebooks/00_peakrdl.ipynb). Use a PYNQ 3.0 or newer image.
 
-Clone into PYNQ’s Jupyter notebooks directory so the project shows up in JupyterLab at [http://pynq:9090](http://pynq:9090):
+Clone this branch into PYNQ’s Jupyter notebooks directory so the project shows up in JupyterLab at [http://pynq:9090](http://pynq:9090):
 
 ```bash
 cd /home/xilinx/jupyter_notebooks
-git clone https://github.com/thebitstreamllc/0_peakrdl.git 0_peakrdl
+git clone -b add-overlay https://github.com/thebitstreamllc/0_peakrdl.git 0_peakrdl
 ```
 
 That creates `/home/xilinx/jupyter_notebooks/0_peakrdl`. Use `/usr/local/share/pynq-venv`. Do **not** create a new virtualenv on the board, and do **not** run `pip install pynq`.
 
-When CLI verification scripts are added, run them with:
+The notebook currently loads the overlay from `/home/xilinx/current.xsa`. Copy the committed overlay into that path before running it:
 
 ```bash
-sudo -E /usr/local/share/pynq-venv/bin/python3 /home/xilinx/jupyter_notebooks/0_peakrdl/<script>.py
+cp /home/xilinx/jupyter_notebooks/0_peakrdl/overlay/current.xsa /home/xilinx/current.xsa
 ```
+
+Then open `0_peakrdl/notebooks/00_peakrdl.ipynb` in JupyterLab and run the cells. The notebook:
+
+1. Imports `Overlay` and `MMIO` from `pynq`
+2. Loads `Overlay("/home/xilinx/current.xsa")`
+3. Maps the CSR block with `MMIO(0x4000_0000, 1024)`
+4. Reads `TIMESTAMP` at `0x00` (expected `12272026`)
+5. Reads and writes `SCRATCH` at `0x10`
+6. Toggles LED0–LED3 through `CONTROL` at `0x08`
+7. Reads the button rising-edge count from `STATUS` at `0x04`
 
 ### Tier 2 — Edit PeakRDL or run Python tests (native `uv`, zero Docker)
 
@@ -136,9 +146,9 @@ uv --project sw run pytest sw
 
 The self-checking suite lives in `hw/sim/` and needs Verilator 5.036 or newer.
 
-#### No Docker installed: GitHub Codespaces or Reopen in Container
+#### Dev Containers
 
-Open the repo in [GitHub Codespaces](https://codespaces.new/thebitstreamllc/0_peakrdl), or in VS Code / Cursor choose **Reopen in Container**. [`.devcontainer/devcontainer.json`](.devcontainer/devcontainer.json) builds the root [`Dockerfile`](Dockerfile), so this works on any branch or fork even before a GHCR image exists. Inside the container:
+In VS Code or Cursor, choose **Reopen in Container**. [`.devcontainer/devcontainer.json`](.devcontainer/devcontainer.json) builds the root [`Dockerfile`](Dockerfile). Inside the container:
 
 ```bash
 python hw/sim/runner.py --sim verilator
@@ -146,14 +156,11 @@ python hw/sim/runner.py --sim verilator
 
 #### Docker installed
 
-After this branch is merged to `main`, CI publishes `ghcr.io/thebitstreamllc/0_peakrdl:latest`. Until then, build locally.
+Build and run the local image from the repository root.
 
 **Windows 11 (PowerShell):**
 
 ```powershell
-docker pull ghcr.io/thebitstreamllc/0_peakrdl:latest
-docker run --rm -v "${PWD}:/work" ghcr.io/thebitstreamllc/0_peakrdl:latest
-
 docker build -t 0-peakrdl .
 docker run --rm -v "${PWD}:/work" 0-peakrdl
 ```
@@ -161,9 +168,6 @@ docker run --rm -v "${PWD}:/work" 0-peakrdl
 **Linux / macOS:**
 
 ```bash
-docker pull ghcr.io/thebitstreamllc/0_peakrdl:latest
-docker run --rm -v "$(pwd):/work" ghcr.io/thebitstreamllc/0_peakrdl:latest
-
 docker build -t 0-peakrdl .
 docker run --rm -v "$(pwd):/work" 0-peakrdl
 ```
@@ -195,7 +199,7 @@ uv --project sw sync
 uv --project sw run python hw/sim/runner.py --sim verilator
 ```
 
-Ubuntu 24.04's `apt` Verilator package is 5.020, which is too old for cocotb 2.1. Prefer Codespaces or Docker on that release.
+Ubuntu 24.04's `apt` Verilator package is 5.020, which is too old for cocotb 2.1. Prefer a Dev Container or Docker on that release.
 
 ## Docker development workflow (Windows 11, macOS, Linux)
 
@@ -316,32 +320,27 @@ uv --project sw run pytest sw
 
 Ubuntu 24.04's `apt` Verilator package is 5.020, which is too old for cocotb 2.1. Prefer the Docker workflow on that release. Native Verilator builds reuse `hw/sim/sim_build/` by default; pass `--rebuild` after RTL changes.
 
-## Running on a PYNQ-Z1 board (once the overlay is added)
+## Running on a PYNQ-Z1 board
 
-**Coming soon (not yet added):** this repository does not yet contain a `.bit`, `.hwh`, overlay package, Jupyter notebook, or board CLI script. The steps below are the agreed board workflow for when those files land.
+[`overlay/current.xsa`](overlay/current.xsa) loads on PYNQ 3.0+ with `Overlay`, and the CSR registers are accessed with `MMIO`. [`notebooks/00_peakrdl.ipynb`](notebooks/00_peakrdl.ipynb) is the board walkthrough for that path.
 
-Clone directly into PYNQ’s Jupyter notebooks directory so the project shows up in JupyterLab at [http://pynq:9090](http://pynq:9090):
+Clone this branch into PYNQ’s Jupyter notebooks directory so the project shows up in JupyterLab at [http://pynq:9090](http://pynq:9090):
 
 ```bash
 cd /home/xilinx/jupyter_notebooks
-git clone https://github.com/thebitstreamllc/0_peakrdl.git 0_peakrdl
+git clone -b add-overlay https://github.com/thebitstreamllc/0_peakrdl.git 0_peakrdl
+cp /home/xilinx/jupyter_notebooks/0_peakrdl/overlay/current.xsa /home/xilinx/current.xsa
 ```
 
-That creates `/home/xilinx/jupyter_notebooks/0_peakrdl`.
+That creates `/home/xilinx/jupyter_notebooks/0_peakrdl` and places the overlay where the notebook currently loads it.
 
 On the PYNQ-Z1, use the board image’s preinstalled environment at `/usr/local/share/pynq-venv`. Do **not** create a new virtualenv on the board, and do **not** run `pip install pynq`. `sw/pyproject.toml` leaves runtime dependencies empty for the same reason.
 
-When CLI verification scripts are added, run them with the board interpreter:
-
-```bash
-sudo -E /usr/local/share/pynq-venv/bin/python3 /home/xilinx/jupyter_notebooks/0_peakrdl/<script>.py
-```
-
-Replace `<script>.py` with the script path once those files exist. Until then, there is no board script to launch.
+Open `notebooks/00_peakrdl.ipynb` and run the cells in order. There is no separate board CLI script in the repository.
 
 ## Rebuilding in Vivado 2025.2 (upcoming)
 
-**Coming soon (not yet added):** Vivado Tcl scripts, Digilent PYNQ-Z1 board files, the block design, bitstream, and hardware handoff.
+**Coming soon (not yet added):** Vivado Tcl scripts for recreating the project from this tree.
 
 The planned rebuild uses **Vivado 2025.2 Project mode** so Windows and Linux users can run the same batch commands:
 
@@ -357,9 +356,9 @@ vivado -mode batch -source hw/scripts/bd_system.tcl
 vivado -mode batch -source hw/scripts/build.tcl
 ```
 
-`hw/build/` is the planned Vivado output directory and is intended to stay gitignored. The overlay artifacts (`.bit` + `.hwh`) are planned to live under `overlay/`.
+`hw/build/` is the planned Vivado output directory and is intended to stay gitignored.
 
-Today the hardware sources you can open in Vivado by hand are the RTL under `hw/rtl/CSR/` and the pin file `hw/constraints/pins.xdc`. A complete project, block design, and bitstream are not in the repository yet.
+Today the hardware sources you can open in Vivado by hand are the RTL under `hw/rtl/CSR/` and the pin file `hw/constraints/pins.xdc`. The committed board artifact is [`overlay/current.xsa`](overlay/current.xsa). The Tcl rebuild scripts are not in the repository yet.
 
 ## License
 
