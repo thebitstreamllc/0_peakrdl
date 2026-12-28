@@ -1,0 +1,366 @@
+# PeakRDL AXI-Lite CSR demo for PYNQ-Z1
+
+This repository is **Part 1** of *The Bitstream* PeakRDL AXI-Lite CSR series on the Digilent **PYNQ-Z1** (`xc7z020clg400-1`). A single SystemRDL file, [`rdl/csr.rdl`](rdl/csr.rdl), is the source of truth for the control/status register (CSR) block. PeakRDL generates the AXI4-Lite RTL from that file; a small hand-written wrapper then connects the CSRs to a PYNQ-Z1 button and four LEDs.
+
+Python/PYNQ verification on the board is the software path for this part. A companion **Vitis bare-metal C** walkthrough is planned for **Part 2**.
+
+- Website: [thebitstream.me](https://thebitstream.me)
+- YouTube: [@thebitstream-me](https://www.youtube.com/channel/UCg24IUL5LiCnN6dJ6SBrzbA)
+
+## Current status
+
+This tree is a **work in progress**. The SystemRDL source, generated CSR RTL, board pin constraints, laptop Python environment, and the `hw/sim/` cocotb testbench are in the repo today.
+
+**Coming soon (not yet added):**
+
+- Vivado Tcl scripts
+- Bitstreams (`.bit`)
+- Hardware handoff files (`.hwh`)
+- PYNQ overlays
+- Jupyter notebooks and board verification scripts
+- Host unit tests under `sw/tests/`
+
+Until those land, you can inspect the register map, regenerate PeakRDL outputs, run the self-checking RTL simulation, and follow the planned board and Vivado flows below. You cannot yet load a bitstream or run this demo on a PYNQ-Z1 from files in this repository. Start with [Quickstart](#quickstart).
+
+## What the design does
+
+[`rdl/csr.rdl`](rdl/csr.rdl) describes a 32-bit AXI4-Lite register block named `csr`:
+
+| Offset | Register    | Field            | Software access | Hardware access | Reset / behavior |
+| ------ | ----------- | ---------------- | --------------- | --------------- | ---------------- |
+| `0x00` | `TIMESTAMP` | `TIMESTAMP[31:0]` | read-only      | read-only       | Constant `0x12272026` (27 Dec 2026) |
+| `0x04` | `STATUS`    | `COUNT[31:0]`    | read-only       | writable        | Button rising-edge count from the wrapper |
+| `0x08` | `CONTROL`   | `LED[3:0]`       | write (`sw = wr`) | read-only     | Drives PYNQ-Z1 LED0–LED3; generated RTL also reads back the stored value |
+| `0x10` | `SCRATCH`   | `WORD[31:0]`     | read/write      | read-only       | Software scratch word |
+
+PeakRDL-regblock generated [`hw/rtl/CSR/csr.sv`](hw/rtl/CSR/csr.sv) and [`hw/rtl/CSR/csr_pkg.sv`](hw/rtl/CSR/csr_pkg.sv) from that map, using a flattened AXI4-Lite slave (`s_axil_*` ports, 5-bit address).
+
+Hand-written RTL around the generated block:
+
+- [`hw/rtl/CSR/csr_wrap.sv`](hw/rtl/CSR/csr_wrap.sv) instantiates `csr`, synchronizes `i_button` through a 3-flop `ASYNC_REG` chain, counts rising edges into `STATUS.COUNT`, and drives `o_led[3:0]` from `CONTROL.LED`. Synchronous `rst` clears both the counter and the synchronizer.
+- [`hw/rtl/CSR/csr_top.v`](hw/rtl/CSR/csr_top.v) is the Verilog top that exposes the AXI4-Lite, button, and LED ports.
+
+[`hw/constraints/pins.xdc`](hw/constraints/pins.xdc) maps `o_led[0:3]` to PYNQ-Z1 LED0–LED3 (`R14`, `P14`, `N16`, `M14`) and `i_button[0]` to BTN0 (`D19`).
+
+There is no `peakrdl.toml` and no regeneration script in the tree. Use the PeakRDL CLI commands in [Quickstart](#quickstart).
+
+## Repository layout
+
+Current files on this branch:
+
+```text
+.
+├── LICENSE
+├── README.md
+├── Dockerfile              # unified non-Vivado image: PeakRDL, cocotb, pytest, shell
+├── .devcontainer/
+│   └── devcontainer.json   # Codespaces / VS Code / Cursor Reopen in Container
+├── .github/
+│   └── workflows/
+│       └── ci.yml          # Docker build, 11/11 sim, GHCR publish on main
+├── .gitattributes          # LF text; *.bit / *.bin treated as binary
+├── .dockerignore           # keeps host venvs and sim artifacts out of the image
+├── .gitignore              # ignores .venv/, caches, and simulation artifacts
+├── rdl/
+│   └── csr.rdl             # SystemRDL source of truth
+├── hw/
+│   ├── constraints/
+│   │   └── pins.xdc        # PYNQ-Z1 LED and button pins
+│   ├── rtl/
+│   │   └── CSR/
+│   │       ├── csr.sv      # PeakRDL-regblock generated CSR
+│   │       ├── csr_pkg.sv  # PeakRDL-regblock generated package
+│   │       ├── csr_wrap.sv # button counter + LED wiring
+│   │       └── csr_top.v   # design top
+│   └── sim/
+│       ├── axil_master.py  # reusable AXI4-Lite cocotb master
+│       ├── test_csr_top.py # self-checking register tests
+│       └── runner.py       # cocotb 2.x Python runner
+└── sw/
+    ├── pyproject.toml      # bitstream-csr-demo; PeakRDL, pytest, cocotb in the dev group
+    ├── uv.lock             # committed lockfile for cross-platform reproducibility
+    └── csr_demo/
+        └── __init__.py     # Hatchling package stub declared in pyproject.toml
+```
+
+`sw/pyproject.toml` points pytest at `tests`. The `sw/tests/` directory is **not in the repository yet**. Generated Python register-access code, HTML docs, and C headers are also **not committed**; you can produce them locally with PeakRDL after installing the `sw/` environment.
+
+Upcoming locations, **Coming soon (not yet added):**
+
+```text
+hw/scripts/                 # Vivado 2025.2 Project-mode Tcl
+                            #   create_project.tcl, bd_system.tcl, build.tcl
+hw/build/                   # Vivado project output (planned to stay gitignored)
+overlay/                    # PYNQ overlay: .bit + .hwh
+```
+
+`.gitignore` ignores Python virtualenvs and caches (`.venv/`, `__pycache__/`, `*.py[cod]`, `*.egg-info/`, `.pytest_cache/`) and simulation artifacts (`hw/sim/sim_build/`, `*.vcd`, `*.fst`, `results.xml`). `sw/uv.lock` is committed. `hw/build/` is not listed yet because the Vivado flow has not been added.
+
+## Quickstart
+
+Pick the path that matches what you want to do. Windows 11 PowerShell and Linux/macOS commands are listed separately where the shell syntax differs.
+
+### Tier 1 — Run on a PYNQ-Z1 board (zero local tools)
+
+**Coming soon (not yet added):** this repository does not yet contain a `.bit`, `.hwh`, overlay package, Jupyter notebook, or board CLI script. When those files land, clone on the board and use the preinstalled PYNQ environment.
+
+Clone into PYNQ’s Jupyter notebooks directory so the project shows up in JupyterLab at [http://pynq:9090](http://pynq:9090):
+
+```bash
+cd /home/xilinx/jupyter_notebooks
+git clone https://github.com/thebitstreamllc/0_peakrdl.git 0_peakrdl
+```
+
+That creates `/home/xilinx/jupyter_notebooks/0_peakrdl`. Use `/usr/local/share/pynq-venv`. Do **not** create a new virtualenv on the board, and do **not** run `pip install pynq`.
+
+When CLI verification scripts are added, run them with:
+
+```bash
+sudo -E /usr/local/share/pynq-venv/bin/python3 /home/xilinx/jupyter_notebooks/0_peakrdl/<script>.py
+```
+
+### Tier 2 — Edit PeakRDL or run Python tests (native `uv`, zero Docker)
+
+Python **3.10 or newer** is required. Install uv from [docs.astral.sh/uv](https://docs.astral.sh/uv/getting-started/installation/). The same commands work on Windows 11 PowerShell and Linux/macOS. From the repository root:
+
+```bash
+uv --project sw sync
+uv --project sw run peakrdl --version
+uv --project sw run peakrdl regblock rdl/csr.rdl -o hw/rtl/CSR --cpuif axi4-lite-flat
+uv --project sw run pytest sw
+```
+
+`uv --project sw sync` uses the committed `sw/uv.lock`. `.venv/` is gitignored. `pytest` currently collects **0 tests** because `sw/tests/` is **not in the repository yet**. `--cpuif axi4-lite-flat` regenerates only `hw/rtl/CSR/csr.sv` and `csr_pkg.sv`; leave `csr_wrap.sv` and `csr_top.v` in place.
+
+### Tier 3 — Run the cocotb + Verilator RTL simulation
+
+The self-checking suite lives in `hw/sim/` and needs Verilator 5.036 or newer.
+
+#### No Docker installed: GitHub Codespaces or Reopen in Container
+
+Open the repo in [GitHub Codespaces](https://codespaces.new/thebitstreamllc/0_peakrdl), or in VS Code / Cursor choose **Reopen in Container**. [`.devcontainer/devcontainer.json`](.devcontainer/devcontainer.json) builds the root [`Dockerfile`](Dockerfile), so this works on any branch or fork even before a GHCR image exists. Inside the container:
+
+```bash
+python hw/sim/runner.py --sim verilator
+```
+
+#### Docker installed
+
+After this branch is merged to `main`, CI publishes `ghcr.io/thebitstreamllc/0_peakrdl:latest`. Until then, build locally.
+
+**Windows 11 (PowerShell):**
+
+```powershell
+docker pull ghcr.io/thebitstreamllc/0_peakrdl:latest
+docker run --rm -v "${PWD}:/work" ghcr.io/thebitstreamllc/0_peakrdl:latest
+
+docker build -t 0-peakrdl .
+docker run --rm -v "${PWD}:/work" 0-peakrdl
+```
+
+**Linux / macOS:**
+
+```bash
+docker pull ghcr.io/thebitstreamllc/0_peakrdl:latest
+docker run --rm -v "$(pwd):/work" ghcr.io/thebitstreamllc/0_peakrdl:latest
+
+docker build -t 0-peakrdl .
+docker run --rm -v "$(pwd):/work" 0-peakrdl
+```
+
+The default container command runs the full 11-test suite. Override it for flags, PeakRDL, pytest, or a shell:
+
+**Windows 11 (PowerShell):**
+
+```powershell
+docker run --rm -v "${PWD}:/work" 0-peakrdl python hw/sim/runner.py --sim verilator --waves
+docker run --rm -v "${PWD}:/work" 0-peakrdl peakrdl regblock rdl/csr.rdl -o hw/rtl/CSR --cpuif axi4-lite-flat
+docker run --rm -v "${PWD}:/work" 0-peakrdl pytest sw
+docker run --rm -it -v "${PWD}:/work" 0-peakrdl bash
+```
+
+**Linux / macOS:**
+
+```bash
+docker run --rm -v "$(pwd):/work" 0-peakrdl python hw/sim/runner.py --sim verilator --waves
+docker run --rm -v "$(pwd):/work" 0-peakrdl peakrdl regblock rdl/csr.rdl -o hw/rtl/CSR --cpuif axi4-lite-flat
+docker run --rm -v "$(pwd):/work" 0-peakrdl pytest sw
+docker run --rm -it -v "$(pwd):/work" 0-peakrdl bash
+```
+
+#### Linux / WSL2 with Verilator 5.036+
+
+```bash
+uv --project sw sync
+uv --project sw run python hw/sim/runner.py --sim verilator
+```
+
+Ubuntu 24.04's `apt` Verilator package is 5.020, which is too old for cocotb 2.1. Prefer Codespaces or Docker on that release.
+
+## Docker development workflow (Windows 11, macOS, Linux)
+
+Use the root [`Dockerfile`](Dockerfile) for every non-Vivado task: PeakRDL code generation, Verilator + `cocotb` simulation, `pytest`, and an interactive shell. The image is based on the official [`verilator/verilator:v5.044`](https://hub.docker.com/r/verilator/verilator) tag (Verilator 5.044, Python 3.12) and preinstalls the locked `sw/` environment into `/opt/venv`, outside the bind-mounted repo. That keeps a Windows `sw/.venv` from colliding with the container, and `docker run` starts without reinstalling packages.
+
+Install [Docker Desktop](https://docs.docker.com/desktop/) (Windows/macOS) or Docker Engine (Linux). From the repository root:
+
+**Windows 11 (PowerShell):**
+
+```powershell
+cd 0_peakrdl
+docker build -t 0-peakrdl .
+docker run --rm -v "${PWD}:/work" 0-peakrdl
+```
+
+**Linux / macOS:**
+
+```bash
+cd 0_peakrdl
+docker build -t 0-peakrdl .
+docker run --rm -v "$(pwd):/work" 0-peakrdl
+```
+
+The default `docker run` executes the full Verilator + cocotb suite. Override the container command for the other workflows.
+
+### Simulation with flags
+
+**Windows 11 (PowerShell):**
+
+```powershell
+docker run --rm -v "${PWD}:/work" 0-peakrdl python hw/sim/runner.py --sim verilator --rebuild
+docker run --rm -v "${PWD}:/work" 0-peakrdl python hw/sim/runner.py --sim verilator --waves
+docker run --rm -v "${PWD}:/work" 0-peakrdl python hw/sim/runner.py --sim verilator --testcase test_scratch_read_write_and_wstrb
+```
+
+**Linux / macOS:**
+
+```bash
+docker run --rm -v "$(pwd):/work" 0-peakrdl python hw/sim/runner.py --sim verilator --rebuild
+docker run --rm -v "$(pwd):/work" 0-peakrdl python hw/sim/runner.py --sim verilator --waves
+docker run --rm -v "$(pwd):/work" 0-peakrdl python hw/sim/runner.py --sim verilator --testcase test_scratch_read_write_and_wstrb
+```
+
+RTL simulation lives under `hw/sim/` and runs outside Vivado. `hw/sim/axil_master.py` is a reusable cocotb AXI4-Lite master for the flattened `s_axil_*` ports on `csr_top`. `hw/sim/test_csr_top.py` checks reset defaults, every register in `rdl/csr.rdl`, button rising-edge counting, LED outputs, `WSTRB` byte strobes, register isolation, back-to-back PS transactions, mid-run reset, and unmapped offsets.
+
+**Verilator 5.036 or newer** is required for this RTL: PeakRDL-regblock emits SystemVerilog unpacked structs that Icarus Verilog 12 does not compile. Inside the container, Verilator build products go to `/opt/sim_build` so a host `hw/sim/sim_build/` from a native run is not reused. Waveforms and `hw/sim/results.xml` are written into the mounted repo and stay gitignored.
+
+### PeakRDL code generation
+
+`--cpuif axi4-lite-flat` matches the discrete `s_axil_*` ports in `hw/rtl/CSR/csr.sv`. This overwrites only the generated files `csr.sv` and `csr_pkg.sv`; leave `csr_wrap.sv` and `csr_top.v` in place.
+
+**Windows 11 (PowerShell):**
+
+```powershell
+docker run --rm -v "${PWD}:/work" 0-peakrdl peakrdl regblock rdl/csr.rdl -o hw/rtl/CSR --cpuif axi4-lite-flat
+```
+
+**Linux / macOS:**
+
+```bash
+docker run --rm -v "$(pwd):/work" 0-peakrdl peakrdl regblock rdl/csr.rdl -o hw/rtl/CSR --cpuif axi4-lite-flat
+```
+
+Optional outputs that are **not committed today**:
+
+```bash
+docker run --rm -v "$(pwd):/work" 0-peakrdl peakrdl python rdl/csr.rdl -o sw
+docker run --rm -v "$(pwd):/work" 0-peakrdl peakrdl html rdl/csr.rdl -o docs/csr_html
+docker run --rm -v "$(pwd):/work" 0-peakrdl peakrdl c-header rdl/csr.rdl -o docs/csr.h
+```
+
+There is no `peakrdl.toml` in the repo; pass options on the command line as shown.
+
+### Host tests
+
+`pytest` is a declared dev dependency, and `sw/pyproject.toml` sets `testpaths = ["tests"]`. The `sw/tests/` directory is **not in the repository yet**, so pytest currently collects **0 tests**.
+
+**Windows 11 (PowerShell):**
+
+```powershell
+docker run --rm -v "${PWD}:/work" 0-peakrdl pytest sw
+```
+
+**Linux / macOS:**
+
+```bash
+docker run --rm -v "$(pwd):/work" 0-peakrdl pytest sw
+```
+
+### Interactive shell
+
+**Windows 11 (PowerShell):**
+
+```powershell
+docker run --rm -it -v "${PWD}:/work" 0-peakrdl bash
+```
+
+**Linux / macOS:**
+
+```bash
+docker run --rm -it -v "$(pwd):/work" 0-peakrdl bash
+```
+
+Inside that shell, `python`, `peakrdl`, `pytest`, `cocotb-config`, and `verilator` are already on `PATH`.
+
+## Native uv fallback (optional)
+
+Use this only if Docker is unavailable and Verilator 5.036+ is already installed. Python **3.10 or newer** is required. The project metadata lives in `sw/`. `.venv/` is gitignored. `sw/uv.lock` is committed so Windows and Linux resolve the same PeakRDL, pytest, and cocotb versions.
+
+Install uv from [docs.astral.sh/uv](https://docs.astral.sh/uv/getting-started/installation/), then from the repository root:
+
+```bash
+uv --project sw sync
+uv --project sw run peakrdl regblock rdl/csr.rdl -o hw/rtl/CSR --cpuif axi4-lite-flat
+uv --project sw run python hw/sim/runner.py --sim verilator
+uv --project sw run pytest sw
+```
+
+Ubuntu 24.04's `apt` Verilator package is 5.020, which is too old for cocotb 2.1. Prefer the Docker workflow on that release. Native Verilator builds reuse `hw/sim/sim_build/` by default; pass `--rebuild` after RTL changes.
+
+## Running on a PYNQ-Z1 board (once the overlay is added)
+
+**Coming soon (not yet added):** this repository does not yet contain a `.bit`, `.hwh`, overlay package, Jupyter notebook, or board CLI script. The steps below are the agreed board workflow for when those files land.
+
+Clone directly into PYNQ’s Jupyter notebooks directory so the project shows up in JupyterLab at [http://pynq:9090](http://pynq:9090):
+
+```bash
+cd /home/xilinx/jupyter_notebooks
+git clone https://github.com/thebitstreamllc/0_peakrdl.git 0_peakrdl
+```
+
+That creates `/home/xilinx/jupyter_notebooks/0_peakrdl`.
+
+On the PYNQ-Z1, use the board image’s preinstalled environment at `/usr/local/share/pynq-venv`. Do **not** create a new virtualenv on the board, and do **not** run `pip install pynq`. `sw/pyproject.toml` leaves runtime dependencies empty for the same reason.
+
+When CLI verification scripts are added, run them with the board interpreter:
+
+```bash
+sudo -E /usr/local/share/pynq-venv/bin/python3 /home/xilinx/jupyter_notebooks/0_peakrdl/<script>.py
+```
+
+Replace `<script>.py` with the script path once those files exist. Until then, there is no board script to launch.
+
+## Rebuilding in Vivado 2025.2 (upcoming)
+
+**Coming soon (not yet added):** Vivado Tcl scripts, Digilent PYNQ-Z1 board files, the block design, bitstream, and hardware handoff.
+
+The planned rebuild uses **Vivado 2025.2 Project mode** so Windows and Linux users can run the same batch commands:
+
+- `hw/scripts/create_project.tcl`
+- `hw/scripts/bd_system.tcl`
+- `hw/scripts/build.tcl`
+
+plus Digilent PYNQ-Z1 board files. After those scripts are in the tree, a typical rebuild will look like:
+
+```bash
+vivado -mode batch -source hw/scripts/create_project.tcl
+vivado -mode batch -source hw/scripts/bd_system.tcl
+vivado -mode batch -source hw/scripts/build.tcl
+```
+
+`hw/build/` is the planned Vivado output directory and is intended to stay gitignored. The overlay artifacts (`.bit` + `.hwh`) are planned to live under `overlay/`.
+
+Today the hardware sources you can open in Vivado by hand are the RTL under `hw/rtl/CSR/` and the pin file `hw/constraints/pins.xdc`. A complete project, block design, and bitstream are not in the repository yet.
+
+## License
+
+This project is released under the [MIT License](LICENSE). Copyright (c) 2026 Joey Reed / The Bitstream LLC.

@@ -5,3 +5,9 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 # Keep sw/uv.lock committed for reproducible laptop & CI runs
+
+# cocotb / simulator artifacts
+hw/sim/sim_build/
+*.vcd
+*.fst
+results.xml

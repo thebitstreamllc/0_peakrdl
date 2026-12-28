@@ -40,12 +40,17 @@ module csr_wrap
 
 
 
-    logic [2:0]  button_q;
+    (* ASYNC_REG = "TRUE" *) logic [2:0] button_q;
     logic [31:0] count;
-    always_ff @( posedge clk ) begin 
-        button_q <= {button_q[1:0], i_button};
-        if ( button_q[2:1] == 2'b01 ) begin 
-            count <= count + 1;
+    always_ff @(posedge clk) begin
+        if (rst) begin
+            button_q <= '0;
+            count <= '0;
+        end else begin
+            button_q <= {button_q[1:0], i_button};
+            if (button_q[2:1] == 2'b01) begin
+                count <= count + 1;
+            end
         end
     end 
 
