@@ -3,14 +3,7 @@
 __pycache__/
 *.py[cod]
 *.egg-info/
-.pytest_cache/
 # Keep sw/uv.lock committed for reproducible laptop runs
-
-# cocotb / simulator artifacts
-hw/sim/sim_build/
-*.vcd
-*.fst
-results.xml
 
 # Vivado project output
 hw/build/
