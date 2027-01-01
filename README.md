@@ -7,10 +7,17 @@ Demonstrates a way to add PeakRDL to a Pynq-based FPGA design.
 * [PeakRDL](https://github.com/SystemRDL/PeakRDL) is a register generation framework 
 
 In my experience, Pynq doesn't work with block designs that include raw AXI output ports.  As a result, any AXI-Lite
-slave (like a register interface), must be in the block design itself.  Sure, an inconvenience if you prefer working 
+slave (like a register interface), must be in the block design itself.  A definite inconvenience if you prefer working 
 with source files but is shouldn't be a problem - just add PeakRDL's output to the block design like any other piece of 
-IP.  Wrong - this doesn't work either.  At least for now, Vivado only lets you add ordinary Verilog files 
-to block designs.     
+IP.  WRONG - this doesn't work either.  At least for now, Vivado only lets you add ordinary Verilog files 
+to block designs.    
+
+The approach I take is to create two wrapper modules:
+
+1. SystemVerilog wrapper that understands, but hides, the fancy SystemVerilog features PeakRDL uses.  Exposes any signals that travel to/from other components.      
+2. Verilog wrapper that instantiates the SystemVerilog wrapper from step 1.
+
+Even with all the wrappers, I prefer this approach over Vivado's custom AXI-Slave mechanism.
 
 ## Requirements
 * Vivado 2025.2
