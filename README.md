@@ -1,18 +1,25 @@
 # PeakRDL AXI-Lite CSR demo for PYNQ-Z1
 
+
 Demonstrates a way to add PeakRDL to a Pynq-based FPGA design.
 
 * [Pynq](https://www.pynq.io/) is an AMD project that enabled FPGA control in Python
 * [PeakRDL](https://github.com/SystemRDL/PeakRDL) is a register generation framework 
 
+In my experience, Pynq doesn't work with block designs that include raw AXI output ports.  As a result, any AXI-Lite
+slave (like a register interface), must be in the block design itself.  Sure, an inconvenience if you prefer working 
+with source files but is shouldn't be a problem - just add PeakRDL's output to the block design like any other piece of 
+IP.  Wrong - this doesn't work either.  At least for now, Vivado only lets you add ordinary Verilog files 
+to block designs.     
 
-## What the design does
+## Requirements
+* Vivado 2025.2
+* SD card flashed with the 3.1.1 OS image
+* Pynq-Z1 development board
+* `uv` Python package manager
+* PeakRDL register generation toolchain
 
-Adds a couple status and control registers to a dedicate address space in the FPGA, based at `0x4000_0000`.  PeakRDL
-is used to take our register specification and convert it to SystemVerilog dource files.  These source files
-are added to the Vivado FPGA design.
-
-[`rdl/csr.rdl`](rdl/csr.rdl) describes a 32-bit AXI4-Lite register block named `csr`:
+## Register Map
 
 | Offset | Register    | Field            | Software access | Hardware access | Reset / behavior |
 | ------ | ----------- | ---------------- | --------------- | --------------- | ---------------- |
@@ -45,10 +52,10 @@ Current files:
 ├── .gitattributes          # LF text; *.bit / *.bin treated as binary
 ├── .gitignore              # ignores .venv/, caches, and Vivado artifacts
 ├── rdl/
-│   └── csr.rdl             # SystemRDL source of truth
+│   └── csr.rdl             # SystemRDL specification
 ├── hw/
 │   ├── constraints/
-│   │   └── pins.xdc        # PYNQ-Z1 LED and button pins
+│   │   └── pins.xdc        # pin location constraints
 │   ├── rtl/
 │   │   └── CSR/
 │   │       ├── csr.sv      # PeakRDL-regblock generated CSR
@@ -57,9 +64,9 @@ Current files:
 │   │       └── csr_top.v   # design top
 │   └── scripts/
 │       ├── create_project.tcl  # Vivado 2025.2 project recreation
-│       └── main_bd.tcl         # PS7 + SmartConnect block design
+│       └── main_bd.tcl         # block design generation script
 ├── overlay/
-│   └── current.xsa         # PYNQ 3.0+ overlay: bitstream + hardware handoff
+│   └── current.xsa         # XSA used in overlay
 ├── notebooks/
 │   └── 00_peakrdl.ipynb    # PYNQ Overlay + MMIO board walkthrough
 └── sw/
@@ -67,13 +74,8 @@ Current files:
     └── uv.lock             # committed lockfile for cross-platform reproducibility
 ```
 
-Generated Python register-access code, HTML docs, and C headers are **not committed**; you can produce them locally with PeakRDL after installing the `sw/` environment.
-
-`hw/build/` is generated Vivado output. It is gitignored and can be recreated with [`hw/scripts/create_project.tcl`](hw/scripts/create_project.tcl).
-
-`.gitignore` ignores Python virtualenvs and caches (`.venv/`, `__pycache__/`, `*.py[cod]`, `*.egg-info/`), Vivado project output (`hw/build/`), and Vivado launch artifacts (`vivado*.log`, `vivado*.jou`, `vivado*.str`, `.Xil/`, and related webtalk files). `sw/uv.lock` is committed.
-
 ## Quickstart
+
 
 Pick the path that matches what you want to do. Windows 11 PowerShell and Linux/macOS commands are listed separately where the shell syntax differs.
 
