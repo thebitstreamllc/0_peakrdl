@@ -1,21 +1,16 @@
 # PeakRDL AXI-Lite CSR demo for PYNQ-Z1
 
-This repository is **Part 1** of *The Bitstream* PeakRDL AXI-Lite CSR series on the Digilent **PYNQ-Z1** (`xc7z020clg400-1`). A single SystemRDL file, [`rdl/csr.rdl`](rdl/csr.rdl), is the source of truth for the control/status register (CSR) block. PeakRDL generates the AXI4-Lite RTL from that file; a small hand-written wrapper then connects the CSRs to a PYNQ-Z1 button and four LEDs.
+Demonstrates a way to add PeakRDL to a Pynq-based FPGA design.
 
-Python/PYNQ verification on the board is the software path for this part. A companion **Vitis bare-metal C** walkthrough is planned for **Part 2**.
+* [Pynq](https://www.pynq.io/) is an AMD project that enabled FPGA control in Python
+* [PeakRDL](https://github.com/SystemRDL/PeakRDL) is a register generation framework 
 
-- Website: [thebitstream.me](https://thebitstream.me)
-- YouTube: [@thebitstream-me](https://www.youtube.com/channel/UCg24IUL5LiCnN6dJ6SBrzbA)
-
-## Current status
-
-This repository includes the SystemRDL source, generated CSR RTL, board pin constraints, laptop Python environment, Vivado 2025.2 project Tcl under [`hw/scripts/`](hw/scripts/), the PYNQ overlay [`overlay/current.xsa`](overlay/current.xsa), and the board notebook [`notebooks/00_peakrdl.ipynb`](notebooks/00_peakrdl.ipynb).
-
-[`overlay/current.xsa`](overlay/current.xsa) is a Vivado 2025.2 hardware platform for the PYNQ-Z1. It packages the bitstream and hardware handoff. It loads directly on PYNQ 3.0+ with `pynq.Overlay`, and the CSR block is reachable with `pynq.MMIO`.
-
-You can load the overlay on a PYNQ-Z1, run the notebook, inspect the register map, regenerate PeakRDL outputs, and recreate the Vivado project in `hw/build/`. Start with [Quickstart](#quickstart).
 
 ## What the design does
+
+Adds a couple status and control registers to a dedicate address space in the FPGA, based at `0x4000_0000`.  PeakRDL
+is used to take our register specification and convert it to SystemVerilog dource files.  These source files
+are added to the Vivado FPGA design.
 
 [`rdl/csr.rdl`](rdl/csr.rdl) describes a 32-bit AXI4-Lite register block named `csr`:
 
